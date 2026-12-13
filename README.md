@@ -74,8 +74,6 @@ Set at least these in `.env`:
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Admin account created by `npm run seed` |
 | `ALLOW_REGISTRATION` | Optional. `false` disables self-service account creation (default: enabled) |
 
-> [!NOTE]
-> `.env` is git-ignored. Never commit real secrets.
 
 ### Deploy to Vercel
 

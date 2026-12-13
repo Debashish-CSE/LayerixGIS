@@ -59,20 +59,15 @@ button{font-family:inherit;color:inherit}
 .icon-btn{background:none;border:0;cursor:pointer;color:var(--muted);padding:4px;display:inline-flex;align-items:center;justify-content:center;border-radius:3px}
 .icon-btn:hover:not(:disabled){color:var(--gold);background:rgb(var(--accent-rgb) / .1)}.icon-btn.danger:hover{color:var(--red)}.icon-btn:disabled{opacity:.3}
 .link{background:none;border:0;color:var(--gold);cursor:pointer;padding:0;text-decoration:underline;font-size:inherit}
-.only-narrow{display:none}
 
 /* layout */
-.layout{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 250px}
+.layout{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 250px;grid-template-rows:minmax(0,1fr)}
 .main{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
 .map-wrap{position:relative;flex:1;min-height:340px}
 .main.table-view .map-wrap{display:none}
 .map{position:absolute;inset:0;background:var(--ink)}
 .panel{overflow-y:auto;padding:16px 14px 20px;background:rgb(var(--float) / .4);display:flex;flex-direction:column;gap:16px}
 .panel.left{border-right:1px solid var(--stroke)}.panel.right{border-left:1px solid var(--stroke)}
-.panel:not(.open){display:none}
-.layout:has(.panel.left:not(.open)){grid-template-columns:minmax(0,1fr) 250px}
-.layout:has(.panel.right:not(.open)){grid-template-columns:270px minmax(0,1fr)}
-.layout:has(.panel.left:not(.open)):has(.panel.right:not(.open)){grid-template-columns:minmax(0,1fr)}
 .hint{margin:0;font:10.5px/1.5 var(--f-mono);color:var(--muted-2)}.hint.pad{padding:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.span2{grid-column:span 2}
 
@@ -176,13 +171,26 @@ th.narrow,td.narrow{width:30px;padding:2px 6px}th.wide2,td.rowtools{width:64px;w
 .fatal{padding:40px;text-align:center}
 ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-track{background:var(--ink-2)}::-webkit-scrollbar-thumb{background:var(--stroke)}
 
-/* responsive: panels become drawers */
+/* responsive: both sidebars stay visible at every window size */
 @media (max-width:1000px){
-  .only-narrow{display:inline-flex}.hide-narrow{display:none}
-  .layout{grid-template-columns:minmax(0,1fr)!important;position:relative}
-  .panel{position:absolute;top:0;bottom:0;z-index:1050;width:min(310px,88vw);background:var(--drawer);box-shadow:0 0 30px var(--shadow)}
-  .panel.left{left:0}.panel.right{right:0}
+  .hide-narrow{display:none}
+  .layout{grid-template-columns:220px minmax(0,1fr) 205px}
+  .panel{padding:12px 10px 16px;gap:14px}
   .readout{left:12px;bottom:34px;gap:8px;font-size:10px}.tool-hint{top:auto;bottom:70px;max-width:calc(100% - 24px)}
+}
+@media (max-width:760px){
+  .layout{grid-template-columns:160px minmax(0,1fr) 150px}
+  .panel{padding:10px 8px 14px;gap:12px}
+  .btn{padding:7px 6px;font-size:11px;white-space:normal}
+  .grid2{grid-template-columns:1fr}.span2{grid-column:auto}
+}
+@media (max-width:560px){
+  /* phones: nothing fits side by side, so stack map + both sidebars and let the page body scroll */
+  .layout{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+  .main{flex:0 0 auto;height:62vh;min-height:320px;order:1}
+  .panel.left{order:2;overflow:visible;border-right:0;border-top:1px solid var(--stroke)}
+  .panel.right{order:3;overflow:visible;border-left:0;border-top:1px solid var(--stroke)}
+  .panel{flex:0 0 auto;width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:700px){
@@ -267,3 +275,7 @@ th.narrow,td.narrow{width:30px;padding:2px 6px}th.wide2,td.rowtools{width:64px;w
   .footer{padding:7px 12px}
 }
 @media (max-width:700px){.titleblock .logo{display:none}.titleblock .left{margin-right:0}}
+
+/* sign in / create account modals */
+.auth-switch{text-align:center;margin-top:2px}
+.field small{margin-left:4px}

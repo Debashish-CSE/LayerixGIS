@@ -158,11 +158,10 @@ function BasemapSwitch() {
 
 export default function LeftPanel() {
   const { layers, activeLayerId, search, setSearch, patchLayer } = useStore();
-  const open = useStore((s) => s.panels.left);
   const active = layers.find((l) => l.id === activeLayerId);
   const matches = active ? filterFeatures(active.features, search).length : 0;
   return (
-    <aside className={`panel left sidebar ${open ? 'open' : ''}`} aria-label="Layers and style">
+    <aside className="panel left sidebar" aria-label="Layers and style">
       <Block title="Load Data"><LoadData /></Block>
       <Block title="Layers">
         <div className="layer-list">

@@ -21,7 +21,6 @@ const savePrefs = (patch) => {
   }
 };
 
-const isMobile = () => typeof window !== 'undefined' && window.innerWidth < 1000;
 const prefs = loadPrefs();
 // The classic navy look is the default; the light theme is opt-in via the header toggle.
 const initialTheme = prefs.theme || 'dark';
@@ -97,7 +96,6 @@ export const useStore = create((set, get) => ({
   tool: 'none',
   measurements: [],
   search: '',
-  panels: { left: !isMobile(), right: !isMobile() },
   view: 'map', // 'map' | 'table' (the table replaces the map, like the original viewer)
   toasts: [],
   modal: null,
@@ -110,15 +108,6 @@ export const useStore = create((set, get) => ({
     if (ms) setTimeout(() => get().dismissToast(id), ms);
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-  togglePanel(name, value) {
-    set((s) => {
-      const next = { ...s.panels, [name]: value ?? !s.panels[name] };
-      // On small screens the side panels behave like drawers: only one open at a time
-      if (isMobile() && (name === 'left' || name === 'right') && next[name]) next[name === 'left' ? 'right' : 'left'] = false;
-      return { panels: next };
-    });
-    setTimeout(() => registry.map?.invalidateSize(), 250);
-  },
   setView(view) {
     set({ view });
     if (view === 'map') setTimeout(() => registry.map?.invalidateSize(), 60);
@@ -153,6 +142,12 @@ export const useStore = create((set, get) => ({
     setToken(token);
     set({ user });
     get().toast(`Signed in as ${user.email}`, 'success');
+  },
+  async register(name, email, password) {
+    const { token, user } = await api.register(name, email, password);
+    setToken(token);
+    set({ user });
+    get().toast(`Account created. Signed in as ${user.email}`, 'success');
   },
   logout(silent = false) {
     setToken(null);

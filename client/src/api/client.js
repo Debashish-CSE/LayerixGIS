@@ -71,6 +71,7 @@ const MAX_BATCH_CHARS = 2_500_000; // stay well below the 4.5 MB serverless requ
 export const api = {
   health: () => request('/health'),
   login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password } }),
+  register: (name, email, password) => request('/auth/register', { method: 'POST', body: { name, email, password } }),
   me: () => request('/auth/me'),
 
   listLayers: () => request('/layers'),

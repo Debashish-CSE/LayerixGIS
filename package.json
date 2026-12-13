@@ -1,7 +1,7 @@
 {
   "name": "layerixgis",
   "version": "1.0.0",
-  "description": "LayerixGIS - full-stack WebGIS (React + Vite + Leaflet + Express + MongoDB) for the Faculty of Science Area, University of Chittagong",
+  "description": "LayerixGIS - full-stack WebGIS (React + Vite + Leaflet + Express + MongoDB) for the Shaheed Minar, University of Chittagong",
   "private": true,
   "license": "MIT",
   "engines": {

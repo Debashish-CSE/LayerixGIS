@@ -18,7 +18,7 @@
 
 ## What is LayerixGIS?
 
-LayerixGIS is a **free & open-source, full-stack WebGIS** built around field survey data from the **Faculty of Science Area, University of Chittagong** (Shaheed Minar points, area borders, monuments and sculptures). It grew out of a single-file shapefile viewer and was rebuilt as a complete application with a React front end, an Express REST API and a MongoDB database.
+LayerixGIS is a **free & open-source, full-stack WebGIS** built around field survey data of the **Shaheed Minar, University of Chittagong** (Shaheed Minar points, area borders, monuments and sculptures). It grew out of a single-file shapefile viewer and was rebuilt as a complete application with a React front end, an Express REST API and a MongoDB database.
 
 Open the map, drop in a dataset and LayerixGIS will:
 
@@ -28,22 +28,23 @@ Open the map, drop in a dataset and LayerixGIS will:
 - **Draw and edit** — points, lines, polygons and rectangles; edit vertices, move or delete features, with snapping
 - **Work with attributes** — sortable, searchable, editable attribute table that flies to the selected feature
 - **Export results** — GeoJSON, CSV, Shapefile (.zip), PNG, and a **professional PDF map layout** with title block, north arrow, scale bar and legend
-- **Save to a database** — anyone can add layers and upload files with **no sign-in**; they are stored in MongoDB. Signing in is optional and only needed to change layers owned by an account
+- **Save to a database** — anyone can add layers and upload files with **no sign-in**; they are stored in MongoDB. Creating an account is free and optional, and is only needed to change layers owned by an account
 
 ## Highlights
 
 | | |
 |---|---|
 | **No account needed** | Viewing, measuring, adding layers, uploading files and drawing never require a sign-in. Guest layers are saved to the database as *open* layers that anyone can add to or edit. Layers created by a signed-in account are *protected*: everyone can see them, only signed-in users can change them, and only an admin can delete layers. Set `ALLOW_GUEST_WRITES=false` to require a sign-in for every write. |
+| **Create an account** | Anyone can sign up from the header (**Create account**) with an email and a password of at least 8 characters. Self-registered accounts are always *editors*; admins are created with `npm run seed`. Set `ALLOW_REGISTRATION=false` to turn sign-ups off. |
 | **Classic viewer layout** | Title block with live counters, layers / style / basemap sidebar, Map ⇄ Table switch, actions / legend / info sidebar and a status footer. |
 | **Satellite on every visit** | The map always opens on Esri satellite imagery (Streets, Topographic and more are one click away). |
 | **Real shapefile support** | Custom shapefile writer and reader: holes, mixed geometries (split per type), long field names (mapped, with a `field_name_mapping.txt`) and UTF-8 / Bengali text. |
 | **Accurate measurement** | Distance and area are computed geodesically with Turf, not on flat screen pixels. |
 | **8 basemaps** | Satellite (default), Satellite + labels, Streets (OpenStreetMap), Esri Streets, Topographic (OpenTopoMap), Esri Topo, Dark gray and Light gray. |
-| **Light and dark UI** | One-click theme toggle that follows your OS on first visit and remembers your choice. The map area always stays light for clear cartography. |
+| **Light and dark UI** | One-click theme toggle; the classic navy dark theme is the default and your choice is remembered. The map area always stays light for clear cartography. |
 | **Secure API** | JWT authentication with admin / editor roles, zod validation, rate limiting, Helmet and a CORS allow-list. |
 | **Serverless-ready** | Deploys as **one Vercel project**: static React app plus the Express API as a serverless function, with batched uploads and cursor-paginated reads to respect payload limits. |
-| **Responsive** | Side panels become drawers on mobile; keyboard shortcuts on desktop. |
+| **Responsive** | Both sidebars are always visible at every window size: they narrow on small windows and stack under the map on phones. Keyboard shortcuts on desktop. |
 
 **Keyboard shortcuts:** `M` measure distance · `A` measure area · `E` edit · `T` attribute table · `Esc` cancel · `Enter` / double-click finish · `Backspace` undo last vertex.
 
@@ -71,6 +72,7 @@ Set at least these in `.env`:
 | `MONGODB_URI` | MongoDB connection string |
 | `JWT_SECRET` | Long random string (≥ 16 characters) used to sign tokens |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Admin account created by `npm run seed` |
+| `ALLOW_REGISTRATION` | Optional. `false` disables self-service account creation (default: enabled) |
 
 > [!NOTE]
 > `.env` is git-ignored. Never commit real secrets.
@@ -81,7 +83,7 @@ Set at least these in `.env`:
 2. Run `npm run seed` once locally with your Atlas `MONGODB_URI` to create the admin user and sample layer.
 3. Push the repository to GitHub.
 4. In Vercel choose **Add New → Project**, import the repository and keep the root directory as the repository root. `vercel.json` already sets the build, output and routing.
-5. Add the environment variables `MONGODB_URI`, `JWT_SECRET` and `JWT_EXPIRES_IN` (optional), then deploy.
+5. Add the environment variables `MONGODB_URI`, `JWT_SECRET`, and optionally `JWT_EXPIRES_IN` and `ALLOW_REGISTRATION`, then deploy.
 6. Open `https://<your-project>.vercel.app/api/health` — it should return `{"status":"ok", …}`.
 
 ## Quick start
@@ -146,6 +148,7 @@ layerixgis/
 | Endpoint | Auth | Description |
 |---|---|---|
 | `GET /api/health` | – | Liveness and database status |
+| `POST /api/auth/register` | – | `{name?, email, password}` (password ≥ 8 chars) → `{token, user}`; creates an editor account |
 | `POST /api/auth/login` | – | `{email, password}` → `{token, user}` |
 | `GET /api/auth/me` | ✔ | Current user |
 | `GET /api/layers` | – | List layers (metadata, style, columns) |

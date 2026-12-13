@@ -6,7 +6,7 @@ import { parseLatLng } from '../lib/geo';
 import Icon from './Icon';
 
 export const APP_TITLE = import.meta.env.VITE_APP_TITLE || 'LayerixGIS';
-export const APP_SUBTITLE = import.meta.env.VITE_APP_SUBTITLE || 'Faculty of Science Area · University of Chittagong';
+export const APP_SUBTITLE = import.meta.env.VITE_APP_SUBTITLE || 'Open-source WebGIS · upload, style, measure and export your map data';
 
 let marker = null;
 function dropMarker(lat, lng, label) {
@@ -77,14 +77,13 @@ function GoToBox() {
 }
 
 export default function Header() {
-  const { user, togglePanel, openModal, logout, apiStatus, theme, setTheme } = useStore();
+  const { user, openModal, logout, apiStatus, theme, setTheme } = useStore();
   const layers = useStore((s) => s.layers);
   const active = useStore(selectActiveLayer);
   const features = layers.reduce((n, l) => n + l.features.length, 0);
 
   return (
     <header className="titleblock">
-      <button className="icon-btn only-narrow" onClick={() => togglePanel('left')} aria-label="Toggle layers panel"><Icon name="menu" size={20} /></button>
       <div className="left">
         <img src="/favicon.svg" width="28" height="28" alt="" className="logo" />
         <h1>{APP_TITLE}</h1>
@@ -109,11 +108,15 @@ export default function Header() {
             <Icon name="user" size={15} /> <span className="hide-narrow">{user.name || user.email.split('@')[0]}</span> · Sign out
           </button>
         ) : (
-          <button className="btn ghost sm" onClick={() => openModal({ type: 'login' })} disabled={apiStatus === 'offline'} title="Optional - sign in to edit or delete protected layers">
-            <Icon name="user" size={15} /> Sign in
-          </button>
+          <>
+            <button className="btn ghost sm" onClick={() => openModal({ type: 'login' })} disabled={apiStatus === 'offline'} title="Optional - sign in to edit or delete protected layers">
+              <Icon name="user" size={15} /> Sign in
+            </button>
+            <button className="btn accent sm" onClick={() => openModal({ type: 'register' })} disabled={apiStatus === 'offline'} title="Create a free account to save your own protected layers">
+              Create account
+            </button>
+          </>
         )}
-        <button className="icon-btn only-narrow" onClick={() => togglePanel('right')} aria-label="Toggle details panel"><Icon name="panelRight" size={20} /></button>
       </div>
     </header>
   );

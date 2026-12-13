@@ -55,6 +55,39 @@ function Login({ close }) {
         <label className="field">Password<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         {err && <div className="error" role="alert">{err}</div>}
         <div className="modal-actions"><button type="button" className="btn ghost" onClick={close}>Cancel</button><button className="btn accent" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button></div>
+        <p className="hint auth-switch">New here? <button type="button" className="link" onClick={() => useStore.getState().openModal({ type: 'register' })}>Create an account</button></p>
+      </form>
+    </Modal>
+  );
+}
+
+function Register({ close }) {
+  const register = useStore((s) => s.register);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setErr('');
+    if (password.length < 8) return setErr('Password must be at least 8 characters');
+    if (password !== confirm) return setErr('Passwords do not match');
+    setBusy(true);
+    try { await register(name, email, password); close(); } catch (ex) { setErr(ex.message); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Create account" onClose={close}>
+      <form onSubmit={submit} className="form">
+        <p className="hint">Create a free account to add, edit and save your own protected layers. Viewing and measuring never requires an account.</p>
+        <label className="field">Name <small>(optional)</small><input type="text" autoFocus autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field">Email<input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="field">Password <small>(min. 8 characters)</small><input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <label className="field">Confirm password<input type="password" required minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+        {err && <div className="error" role="alert">{err}</div>}
+        <div className="modal-actions"><button type="button" className="btn ghost" onClick={close}>Cancel</button><button className="btn accent" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button></div>
+        <p className="hint auth-switch">Already have an account? <button type="button" className="link" onClick={() => useStore.getState().openModal({ type: 'login' })}>Sign in</button></p>
       </form>
     </Modal>
   );
@@ -173,7 +206,7 @@ function Pdf({ close }) {
   const basemap = useStore((s) => s.basemap);
   const toast = useStore((s) => s.toast);
   const user = useStore((s) => s.user);
-  const [o, setO] = useState({ title: layer?.name || 'Map', subtitle: 'Faculty of Science Area, University of Chittagong', author: user?.name || '', paper: 'a4', orientation: 'landscape', legend: true, scaleBar: true, northArrow: true });
+  const [o, setO] = useState({ title: layer?.name || 'Map', subtitle: '', author: user?.name || '', paper: 'a4', orientation: 'landscape', legend: true, scaleBar: true, northArrow: true });
   const [busy, setBusy] = useState(false);
   const set = (p) => setO({ ...o, ...p });
   const go = async (e) => {
@@ -215,6 +248,7 @@ export default function Modals() {
   switch (modal.type) {
     case 'confirm': return <Confirm modal={modal} close={close} />;
     case 'login': return <Login close={close} />;
+    case 'register': return <Register close={close} />;
     case 'stats': return <Stats close={close} />;
     case 'feature': return <FeatureEdit modal={modal} close={close} />;
     case 'column': return <AddColumn modal={modal} close={close} />;

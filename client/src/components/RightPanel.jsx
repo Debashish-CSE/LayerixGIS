@@ -44,7 +44,6 @@ export default function RightPanel() {
   const layer = useStore(selectActiveLayer);
   const { apiStatus, measurements, removeMeasurement, clearMeasurements, units, setUnits, openModal, confirm, clearAll, toast, saveLayerToServer } = useStore();
   const layerCount = useStore((s) => s.layers.length);
-  const open = useStore((s) => s.panels.right);
   const guard = (fn) => async () => {
     try { await fn(); } catch (e) { toast(e.message, 'error'); }
   };
@@ -52,7 +51,7 @@ export default function RightPanel() {
   const b = layer && layerBounds(layer);
 
   return (
-    <aside className={`panel right rightpanel ${open ? 'open' : ''}`} aria-label="Actions, legend and measurements">
+    <aside className="panel right rightpanel" aria-label="Actions, legend and measurements">
       <section className="block">
         <h2>Actions</h2>
         <div className="stack">

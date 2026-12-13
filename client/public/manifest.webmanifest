@@ -1,7 +1,7 @@
 {
   "name": "LayerixGIS",
   "short_name": "LayerixGIS",
-  "description": "Interactive WebGIS for the Faculty of Science Area, University of Chittagong",
+  "description": "Free, open-source WebGIS: upload, style, measure, draw and export map data",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B2545",

@@ -109,6 +109,24 @@ test('login returns a JWT for valid credentials', async (t) => {
   assert.ok(res.body.token.split('.').length === 3);
 });
 
+test('register validates input, rejects duplicates and creates an editor account', async (t) => {
+  let res = await request(app).post('/api/auth/register').send({ email: 'a@b.co', password: 'short' });
+  assert.equal(res.status, 400);
+
+  t.mock.method(User, 'findOne', async () => ({ _id: 'x' }));
+  res = await request(app).post('/api/auth/register').send({ email: 'a@b.co', password: 'longenough1' });
+  assert.equal(res.status, 409);
+
+  t.mock.method(User, 'findOne', async () => null);
+  t.mock.method(User, 'hashPassword', async () => 'hash');
+  t.mock.method(User, 'create', async (doc) => ({ _id: 'new', ...doc, toJSON: () => ({ id: 'new', email: doc.email, name: doc.name, role: doc.role }) }));
+  res = await request(app).post('/api/auth/register').send({ name: 'Ada', email: 'NEW@b.co', password: 'longenough1', role: 'admin' });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.user.role, 'editor');
+  assert.equal(res.body.user.email, 'new@b.co');
+  assert.ok(res.body.token.split('.').length === 3);
+});
+
 test('POST /api/layers validates the body and creates a layer', async (t) => {
   const auth = { Authorization: `Bearer ${token()}` };
   let res = await request(app).post('/api/layers').set(auth).send({ name: '' });

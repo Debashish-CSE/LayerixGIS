@@ -47,7 +47,7 @@ async function seedSampleLayer(user) {
   const gj = JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));
   const layer = await Layer.create({
     name: LAYER_NAME,
-    description: 'GPS points collected in the Faculty of Science Area, University of Chittagong',
+    description: 'GPS points of the Shaheed Minar, University of Chittagong',
     createdBy: user?._id,
     order: 0,
     style: {

@@ -13,6 +13,8 @@ const env = {
   // Anyone can create layers and upload files without signing in (they become "open" layers that
   // anyone can add to / edit). Layers created by a signed-in account stay protected. Set
   // ALLOW_GUEST_WRITES=false to require a sign-in for every write.
+  // Set ALLOW_REGISTRATION=false to turn off self-service account creation.
+  allowRegistration: process.env.ALLOW_REGISTRATION !== 'false',
   allowGuestWrites: process.env.ALLOW_GUEST_WRITES !== 'false',
   corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:4173')
     .split(',')

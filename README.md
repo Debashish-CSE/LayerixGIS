@@ -6,10 +6,9 @@
 
 **From field data to an interactive map — load shapefiles, GeoJSON, CSV or Excel, style them, measure on them, edit them and export paper-ready maps, all in the browser.**
 
+
+[![Live URL](https://img.shields.io/badge/Live%20URL-layerixgis.vercel.app-success?logo=vercel)](https://layerixgis.vercel.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-115e59.svg)](LICENSE)
-[![React](https://img.shields.io/badge/React-18-0284c7?logo=react&logoColor=white)](https://react.dev)
-[![Node](https://img.shields.io/badge/Node.js-20%2B-16a34a?logo=node.js&logoColor=white)](https://nodejs.org)
-[![Deploy: Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel)](https://vercel.com)
 
 *One full-stack WebGIS for data → styling → analysis → editing → export. Built on React, Leaflet, Express and MongoDB.*
 

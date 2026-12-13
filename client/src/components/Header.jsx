@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import L from 'leaflet';
-import { useStore } from '../store/useStore';
+import { useStore, selectActiveLayer } from '../store/useStore';
 import { registry } from '../lib/registry';
 import { parseLatLng } from '../lib/geo';
 import Icon from './Icon';
@@ -77,32 +77,30 @@ function GoToBox() {
 }
 
 export default function Header() {
-  const { user, panels, togglePanel, openModal, logout, apiStatus, theme, setTheme } = useStore();
+  const { user, togglePanel, openModal, logout, apiStatus, theme, setTheme } = useStore();
   const layers = useStore((s) => s.layers);
+  const active = useStore(selectActiveLayer);
   const features = layers.reduce((n, l) => n + l.features.length, 0);
 
   return (
-    <header className="header">
+    <header className="titleblock">
       <button className="icon-btn only-narrow" onClick={() => togglePanel('left')} aria-label="Toggle layers panel"><Icon name="menu" size={20} /></button>
-      <div className="brand">
-        <img src="/favicon.svg" width="32" height="32" alt="" />
-        <div>
-          <h1>{APP_TITLE}</h1>
-          <span className="sub">{APP_SUBTITLE}</span>
-        </div>
+      <div className="left">
+        <img src="/favicon.svg" width="28" height="28" alt="" className="logo" />
+        <h1>{APP_TITLE}</h1>
+        <span className="sub">{APP_SUBTITLE}</span>
       </div>
       <GoToBox />
-      <div className="header-right">
-        <div className="chips">
-          <span className="chip"><b>Layers</b> {layers.length}</span>
-          <span className="chip"><b>Features</b> {features.toLocaleString()}</span>
-          <span className={`chip status ${apiStatus}`} title={apiStatus === 'online' ? 'Connected to the database' : 'Local mode - database not reachable'}>
-            <Icon name={apiStatus === 'online' ? 'database' : 'cloudOff'} size={13} /> {apiStatus === 'online' ? 'Online' : apiStatus === 'offline' ? 'Local mode' : '…'}
-          </span>
+      <div className="meta">
+        <div><b>Layers</b><span>{layers.length}</span></div>
+        <div><b>Active Layer</b><span className="meta-active" title={active?.name}>{active ? active.name : '—'}</span></div>
+        <div><b>Features</b><span>{features.toLocaleString()}</span></div>
+        <div className="hide-narrow"><b>Datum (assumed)</b><span>WGS 84</span></div>
+        <div className={`status ${apiStatus}`} title={apiStatus === 'online' ? 'Connected to the database' : 'Database not reachable - layers stay in this browser'}>
+          <b>Database</b><span>{apiStatus === 'online' ? 'Online' : apiStatus === 'offline' ? 'Local mode' : '…'}</span>
         </div>
-        <button className={`btn ghost sm ${panels.table ? 'on' : ''}`} onClick={() => togglePanel('table')} title="Attribute table (T)">
-          <Icon name="table" size={15} /> <span className="hide-narrow">Table</span>
-        </button>
+      </div>
+      <div className="tb-actions">
         <button className="theme-toggle" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>
           <Icon name={theme === 'light' ? 'moon' : 'sun'} size={16} />
         </button>
@@ -111,7 +109,7 @@ export default function Header() {
             <Icon name="user" size={15} /> <span className="hide-narrow">{user.name || user.email.split('@')[0]}</span> · Sign out
           </button>
         ) : (
-          <button className="btn accent sm" onClick={() => openModal({ type: 'login' })} disabled={apiStatus === 'offline'} title={apiStatus === 'offline' ? 'Database not reachable' : 'Sign in to edit and save layers'}>
+          <button className="btn ghost sm" onClick={() => openModal({ type: 'login' })} disabled={apiStatus === 'offline'} title="Optional - sign in to edit or delete protected layers">
             <Icon name="user" size={15} /> Sign in
           </button>
         )}

@@ -20,18 +20,65 @@ test('unknown API route returns JSON 404', async () => {
   assert.ok(res.body.error.message);
 });
 
-test('write endpoints require authentication', async () => {
+test('deleting a layer always requires authentication', async () => {
+  const res = await request(app).delete('/api/layers/507f1f77bcf86cd799439011').send({});
+  assert.equal(res.status, 401);
+});
+
+test('guests can create a layer without signing in', async (t) => {
+  t.mock.method(Layer, 'findOne', () => ({ sort: () => ({ select: async () => null }) }));
+  let created;
+  t.mock.method(Layer, 'create', async (doc) => {
+    created = doc;
+    return { toJSON: () => ({ id: 'x', open: true, ...doc }) };
+  });
+  const res = await request(app).post('/api/layers').send({ name: 'My upload', geometryType: 'Point' });
+  assert.equal(res.status, 201);
+  assert.equal(created.createdBy, undefined, 'guest layers have no owner');
+  assert.equal(created.order, 0);
+});
+
+test('guests cannot write to a protected (account-owned) layer', async (t) => {
+  const protectedLayer = { _id: '507f1f77bcf86cd799439011', createdBy: '507f1f77bcf86cd799439012' };
+  t.mock.method(Layer, 'findById', async () => protectedLayer);
+  t.mock.method(Feature, 'findById', async () => ({ layer: protectedLayer._id }));
   for (const [method, url] of [
-    ['post', '/api/layers'],
     ['patch', '/api/layers/507f1f77bcf86cd799439011'],
-    ['delete', '/api/layers/507f1f77bcf86cd799439011'],
     ['post', '/api/layers/507f1f77bcf86cd799439011/features'],
     ['put', '/api/features/507f1f77bcf86cd799439011'],
     ['delete', '/api/features/507f1f77bcf86cd799439011'],
   ]) {
-    const res = await request(app)[method](url).send({});
+    const body = method === 'post' ? { features: [{ type: 'Feature', geometry: null, properties: {} }] } : method === 'put' ? { properties: { a: 1 } } : { name: 'x' };
+    const res = await request(app)[method](url).send(body);
     assert.equal(res.status, 401, `${method} ${url}`);
   }
+});
+
+test('guests can add features to an open layer', async (t) => {
+  const openLayer = {
+    _id: '507f1f77bcf86cd799439011', columns: [], featureCount: 0, bbox: undefined, geometryType: 'Point',
+    save: async () => {}, toJSON() { return { id: 'l1', open: true }; },
+  };
+  t.mock.method(Layer, 'findById', async () => openLayer);
+  t.mock.method(Feature, 'insertMany', async (docs) => docs.map((d, i) => ({ ...d, toGeoJSON: () => ({ type: 'Feature', id: `f${i}`, geometry: d.geometry, properties: d.properties }) })));
+  const res = await request(app)
+    .post('/api/layers/507f1f77bcf86cd799439011/features')
+    .send({ features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [91.78, 22.47] }, properties: { Name: 'A' } }] });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.inserted, 1);
+});
+
+test('guest writes can be switched off with ALLOW_GUEST_WRITES=false', async (t) => {
+  const { env } = require('../src/config/env');
+  env.allowGuestWrites = false;
+  t.after(() => { env.allowGuestWrites = true; });
+  const res = await request(app).post('/api/layers').send({ name: 'Nope' });
+  assert.equal(res.status, 401);
+});
+
+test('an invalid token is rejected even on guest-friendly routes', async () => {
+  const res = await request(app).post('/api/layers').set('Authorization', 'Bearer not-a-token').send({ name: 'x' });
+  assert.equal(res.status, 401);
 });
 
 test('invalid ids are rejected with 400', async () => {

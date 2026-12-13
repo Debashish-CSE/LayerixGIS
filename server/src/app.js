@@ -43,6 +43,18 @@ app.use(
   }),
 );
 
+// Guests can write without an account, so their write requests get a tighter per-IP budget.
+const guestWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.method === 'GET' || req.method === 'OPTIONS' || !!req.headers.authorization,
+  message: { error: { message: 'Too many changes from this connection. Please wait a few minutes.' } },
+});
+app.use('/api/layers', guestWriteLimiter);
+app.use('/api/features', guestWriteLimiter);
+
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',

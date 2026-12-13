@@ -7,7 +7,7 @@ const Layer = require('../models/Layer');
 const Feature = require('../models/Feature');
 const HttpError = require('../utils/HttpError');
 const { addFeatures, deleteLayer } = require('../services/layerService');
-const { asyncHandler, validate, validObjectId, requireAuth, requireRole } = require('../middleware');
+const { asyncHandler, validate, validObjectId, requireAuth, requireRole, optionalAuth, requireCanCreate, assertCanWrite } = require('../middleware');
 
 const router = express.Router();
 
@@ -75,11 +75,12 @@ router.get(
 
 router.post(
   '/',
-  requireAuth,
+  optionalAuth,
+  requireCanCreate,
   validate(createSchema),
   asyncHandler(async (req, res) => {
     const last = await Layer.findOne().sort({ order: -1 }).select('order');
-    const layer = await Layer.create({ ...req.body, order: (last?.order ?? -1) + 1, createdBy: req.user.id });
+    const layer = await Layer.create({ ...req.body, order: (last?.order ?? -1) + 1, ...(req.user ? { createdBy: req.user.id } : {}) });
     res.status(201).json({ layer: layer.toJSON() });
   }),
 );
@@ -96,12 +97,13 @@ router.get(
 
 router.patch(
   '/:id',
-  requireAuth,
+  optionalAuth,
   validObjectId,
   validate(patchSchema),
   asyncHandler(async (req, res) => {
     const layer = await Layer.findById(req.params.id);
     if (!layer) throw new HttpError(404, 'Layer not found');
+    assertCanWrite(req, layer);
     const { style, addColumns, ...rest } = req.body;
 
     Object.assign(layer, rest);
@@ -157,12 +159,13 @@ router.get(
 
 router.post(
   '/:id/features',
-  requireAuth,
+  optionalAuth,
   validObjectId,
   validate(featuresBodySchema),
   asyncHandler(async (req, res) => {
     const layer = await Layer.findById(req.params.id);
     if (!layer) throw new HttpError(404, 'Layer not found');
+    assertCanWrite(req, layer);
     const result = await addFeatures(layer, req.body.features);
     if (!result.inserted) throw new HttpError(400, 'No valid features in request', result.errors);
     res.status(201).json({ ...result, layer: layer.toJSON() });

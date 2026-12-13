@@ -23,25 +23,31 @@ const savePrefs = (patch) => {
 
 const isMobile = () => typeof window !== 'undefined' && window.innerWidth < 1000;
 const prefs = loadPrefs();
-const systemTheme = () => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-const initialTheme = prefs.theme || systemTheme();
+// The classic navy look is the default; the light theme is opt-in via the header toggle.
+const initialTheme = prefs.theme || 'dark';
 export const applyTheme = (theme) => {
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#12335F' : '#0B2545');
 };
 
-export const canEditLayer = (layer, user) => !!layer && (layer.local || !!user);
+// Browser-only layers and "open" database layers (created without an account) are editable by everyone;
+// account-owned database layers need a signed-in user.
+export const canEditLayer = (layer, user) => !!layer && (layer.local || layer.open || !!user);
+
+/** The map always opens on satellite imagery. */
+export const DEFAULT_BASEMAP = 'sat';
 const DEFAULT_COLUMNS = [
   { name: 'Name', type: 'string' },
   { name: 'Description', type: 'string' },
 ];
 
-function makeLayer({ id, name, local, features = [], columns, style, geometryType, description = '', drawn = false, loaded = true, index = 0 }) {
+function makeLayer({ id, name, local, open = false, features = [], columns, style, geometryType, description = '', drawn = false, loaded = true, index = 0 }) {
   return {
     id: id || uid('layer'),
     name,
     description,
     local,
+    open,
     drawn,
     loaded,
     visible: true,
@@ -54,7 +60,7 @@ function makeLayer({ id, name, local, features = [], columns, style, geometryTyp
 }
 
 const fromServer = (l, index) =>
-  makeLayer({ id: l.id, name: l.name, description: l.description, local: false, columns: l.columns, geometryType: l.geometryType, style: l.style, loaded: false, index });
+  makeLayer({ id: l.id, name: l.name, description: l.description, local: false, open: !!l.open, columns: l.columns, geometryType: l.geometryType, style: l.style, loaded: false, index });
 
 const persistTimers = new Map();
 const schedulePersist = (get, layerId, build) => {
@@ -64,7 +70,7 @@ const schedulePersist = (get, layerId, build) => {
     setTimeout(async () => {
       const { layers, user } = get();
       const layer = layers.find((l) => l.id === layerId);
-      if (!layer || layer.local || !user) return;
+      if (!layer || layer.local || !canEditLayer(layer, user)) return;
       try {
         await api.patchLayer(layerId, build(layer));
       } catch (e) {
@@ -85,13 +91,14 @@ export const useStore = create((set, get) => ({
   authReady: false,
   apiStatus: 'unknown', // 'online' | 'offline'
   theme: initialTheme,
-  basemap: prefs.basemap || 'voyager',
+  basemap: DEFAULT_BASEMAP,
   units: prefs.units || 'metric',
   saveUploads: prefs.saveUploads ?? true,
   tool: 'none',
   measurements: [],
   search: '',
-  panels: { left: !isMobile(), right: !isMobile(), table: false },
+  panels: { left: !isMobile(), right: !isMobile() },
+  view: 'map', // 'map' | 'table' (the table replaces the map, like the original viewer)
   toasts: [],
   modal: null,
   busy: null, // { label, progress? }
@@ -112,6 +119,11 @@ export const useStore = create((set, get) => ({
     });
     setTimeout(() => registry.map?.invalidateSize(), 250);
   },
+  setView(view) {
+    set({ view });
+    if (view === 'map') setTimeout(() => registry.map?.invalidateSize(), 60);
+  },
+  toggleView: () => get().setView(get().view === 'table' ? 'map' : 'table'),
   setTool: (tool) => set((s) => ({ tool: s.tool === tool ? 'none' : tool })),
   clearTool: () => set({ tool: 'none' }),
   setTheme(theme) {
@@ -120,8 +132,7 @@ export const useStore = create((set, get) => ({
     set({ theme });
   },
   setBasemap(basemap) {
-    savePrefs({ basemap });
-    set({ basemap });
+    set({ basemap }); // deliberately not remembered: every visit starts on satellite
   },
   setUnits(units) {
     savePrefs({ units });
@@ -212,8 +223,8 @@ export const useStore = create((set, get) => ({
     try {
       const { parseFiles } = await import('../lib/parsers');
       const { layers, errors } = await parseFiles(files);
-      const { user, saveUploads, apiStatus } = get();
-      const persist = !!user && saveUploads && apiStatus === 'online';
+      const { saveUploads, apiStatus } = get();
+      const persist = saveUploads && apiStatus === 'online'; // no sign-in needed
       for (const l of layers) {
         try {
           await get().addLayerFromGeojson(l.name, l.geojson, { persist });
@@ -223,7 +234,7 @@ export const useStore = create((set, get) => ({
       }
       errors.forEach((m) => get().toast(m, 'error', 9000));
       layers.forEach((l) => l.geojson.dropped && get().toast(`${l.name}: ${l.geojson.dropped} row(s)/geometries without valid coordinates were skipped`, 'warning', 7000));
-      if (layers.length) get().toast(`Loaded ${layers.length} layer${layers.length > 1 ? 's' : ''}${persist ? ' and saved to the database' : ''}`, 'success');
+      if (layers.length) get().toast(`Loaded ${layers.length} layer${layers.length > 1 ? 's' : ''}`, 'success');
       else if (!errors.length) get().toast('No files to load', 'warning');
     } finally {
       set({ busy: null });
@@ -249,10 +260,8 @@ export const useStore = create((set, get) => ({
   },
 
   async saveLayerToServer(layerId) {
-    const { user } = get();
     const layer = get().layers.find((l) => l.id === layerId);
     if (!layer) return;
-    if (!user) throw new Error('Sign in to save layers to the database');
     set({ busy: { label: `Saving "${layer.name}"…`, progress: 0 } });
     let created;
     try {
@@ -270,7 +279,7 @@ export const useStore = create((set, get) => ({
       );
       forgetColorInfo(layerId);
       set((s) => ({
-        layers: s.layers.map((l) => (l.id === layerId ? { ...l, id: created.id, local: false, features: saved, rev: l.rev + 1 } : l)),
+        layers: s.layers.map((l) => (l.id === layerId ? { ...l, id: created.id, local: false, open: !!created.open, features: saved, rev: l.rev + 1 } : l)),
         activeLayerId: s.activeLayerId === layerId ? created.id : s.activeLayerId,
         selected: null,
       }));
@@ -431,11 +440,11 @@ export const useStore = create((set, get) => ({
 
     if (!target) {
       const name = `Drawn ${family === 'LineString' ? 'Lines' : `${family}s`}`;
-      const remote = !!user && apiStatus === 'online';
+      const remote = apiStatus === 'online';
       let layer;
       if (remote) {
         const { layer: created } = await api.createLayer({ name, geometryType: family, columns: DEFAULT_COLUMNS });
-        layer = makeLayer({ id: created.id, name: created.name, local: false, columns: created.columns, geometryType: family, drawn: true, index: layers.length });
+        layer = makeLayer({ id: created.id, name: created.name, local: false, open: !!created.open, columns: created.columns, geometryType: family, drawn: true, index: layers.length });
       } else {
         layer = makeLayer({ name, local: true, columns: DEFAULT_COLUMNS, geometryType: family, drawn: true, index: layers.length });
       }

@@ -28,6 +28,37 @@ function requireAuth(req, _res, next) {
   }
 }
 
+/** Reads the bearer token when one is sent (so signed-in users are recognised) but lets guests through. */
+function optionalAuth(req, _res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return next();
+  try {
+    const payload = jwt.verify(token, env.jwtSecret);
+    req.user = { id: payload.sub, role: payload.role, email: payload.email };
+    next();
+  } catch {
+    next(new HttpError(401, 'Session expired or invalid. Please sign in again.'));
+  }
+}
+
+/** Guests may create layers (when ALLOW_GUEST_WRITES is on); signed-in users always may. */
+function requireCanCreate(req, _res, next) {
+  if (req.user || env.allowGuestWrites) return next();
+  next(new HttpError(401, 'Authentication required'));
+}
+
+/**
+ * Write access to an existing layer's content (features, style, columns).
+ * - signed-in users: always
+ * - guests: only on "open" layers (created without an account) while ALLOW_GUEST_WRITES is on
+ */
+function assertCanWrite(req, layer) {
+  if (req.user) return;
+  if (layer && !layer.createdBy && env.allowGuestWrites) return;
+  throw new HttpError(401, layer && layer.createdBy ? 'Sign in to change this layer' : 'Authentication required');
+}
+
 const requireRole =
   (...roles) =>
   (req, _res, next) =>
@@ -88,4 +119,4 @@ function errorHandler(err, req, res, _next) {
   res.status(status).json({ error: { message: hide ? 'Internal server error' : message, details } });
 }
 
-module.exports = { asyncHandler, withDb, requireAuth, requireRole, validate, validObjectId, notFound, errorHandler };
+module.exports = { asyncHandler, withDb, optionalAuth, requireCanCreate, assertCanWrite, requireAuth, requireRole, validate, validObjectId, notFound, errorHandler };

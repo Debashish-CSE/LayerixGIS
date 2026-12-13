@@ -3,7 +3,6 @@ import { useStore, selectActiveLayer, canEditLayer } from '../store/useStore';
 import { filterFeatures } from '../lib/geo';
 import { getColorInfo } from '../lib/style';
 import { exportCSV } from '../lib/exporters';
-import { registry } from '../lib/registry';
 import Icon from './Icon';
 
 const PAGE = 100;
@@ -13,11 +12,10 @@ export default function AttributeTable() {
   const search = useStore((s) => s.search);
   const selected = useStore((s) => s.selected);
   const user = useStore((s) => s.user);
-  const { flyToFeature, updateFeatureProps, confirm, deleteFeature, openModal, togglePanel, toast } = useStore.getState();
+  const { updateFeatureProps, confirm, deleteFeature, openModal, toast } = useStore.getState();
   const [sort, setSort] = useState({ key: null, dir: 1 });
   const [page, setPage] = useState(0);
   const [edit, setEdit] = useState(null); // { id, col, value }
-  const [height, setHeight] = useState(300);
   const bodyRef = useRef(null);
   const editable = canEditLayer(layer, user);
 
@@ -48,14 +46,9 @@ export default function AttributeTable() {
     setTimeout(() => bodyRef.current?.querySelector('tr.sel')?.scrollIntoView({ block: 'nearest' }), 30);
   }, [selected, layer?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const startResize = (e) => {
-    e.preventDefault();
-    const startY = e.clientY;
-    const startH = height;
-    const move = (ev) => setHeight(Math.max(140, Math.min(window.innerHeight * 0.75, startH + startY - ev.clientY)));
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); registryInvalidate(); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+  const showOnMap = (featureId) => {
+    useStore.getState().setView('map');
+    setTimeout(() => useStore.getState().flyToFeature(layer.id, featureId), 120);
   };
 
   const commit = () => {
@@ -72,14 +65,13 @@ export default function AttributeTable() {
     setEdit(null);
   };
 
-  if (!layer) return <div className="table-panel" style={{ height }}><p className="hint pad">No layer selected.</p></div>;
+  if (!layer) return <div className="table-panel"><p className="hint pad">No layer selected. Add a layer from the left panel to see its attributes.</p></div>;
   const info = getColorInfo(layer);
   const cols = layer.columns;
   const slice = rows.slice(page * PAGE, page * PAGE + PAGE);
 
   return (
-    <div className="table-panel" style={{ height }}>
-      <div className="resize-handle" onPointerDown={startResize} role="separator" aria-label="Resize table" />
+    <div className="table-panel">
       <div className="table-bar">
         <strong>{layer.name}</strong>
         <span className="muted">{rows.length.toLocaleString()} of {layer.features.length.toLocaleString()} features{search ? ` matching “${search}”` : ''}</span>
@@ -91,13 +83,12 @@ export default function AttributeTable() {
           <span>{page + 1} / {pages}</span>
           <button className="icon-btn" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} aria-label="Next page">›</button>
         </div>
-        <button className="icon-btn" onClick={() => togglePanel('table', false)} aria-label="Close table"><Icon name="x" size={15} /></button>
       </div>
       <div className="table-scroll" ref={bodyRef}>
         <table>
           <thead>
             <tr>
-              <th className="narrow" />
+              <th className="narrow wide2" />
               {cols.map((c) => (
                 <th key={c.name} onClick={() => setSort((s) => ({ key: c.name, dir: s.key === c.name ? -s.dir : 1 }))}>
                   {c.name}{sort.key === c.name ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}
@@ -109,8 +100,9 @@ export default function AttributeTable() {
             {slice.map((f) => {
               const isSel = selected?.featureId === f.id;
               return (
-                <tr key={f.id} className={isSel ? 'sel' : ''} onClick={() => flyToFeature(layer.id, f.id)}>
-                  <td className="narrow">
+                <tr key={f.id} className={isSel ? 'sel' : ''} onClick={() => useStore.getState().select(layer.id, f.id)}>
+                  <td className="narrow rowtools">
+                    <button className="icon-btn" aria-label="Show on map" title="Show on map" onClick={(e) => { e.stopPropagation(); showOnMap(f.id); }}><Icon name="target" size={13} /></button>
                     {editable && (
                       <button className="icon-btn danger" aria-label="Delete feature" onClick={(e) => { e.stopPropagation(); confirm({ title: 'Delete feature?', message: 'This row and its geometry will be removed.', confirmLabel: 'Delete', danger: true, onConfirm: () => deleteFeature(layer.id, f.id) }); }}>
                         <Icon name="trash" size={13} />
@@ -145,8 +137,4 @@ export default function AttributeTable() {
       </div>
     </div>
   );
-}
-
-function registryInvalidate() {
-  registry.map?.invalidateSize();
 }

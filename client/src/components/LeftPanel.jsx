@@ -2,31 +2,39 @@ import { useRef, useState } from 'react';
 import { useStore, selectActiveLayer, canEditLayer } from '../store/useStore';
 import { CMAPS } from '../lib/colormaps';
 import { gradientCss } from '../lib/style';
-import { BASEMAPS } from '../lib/basemaps';
+import { BASEMAPS, PRIMARY_BASEMAPS } from '../lib/basemaps';
+import { filterFeatures } from '../lib/geo';
 import Icon from './Icon';
 
-function Section({ title, children, defaultOpen = true }) {
-  const [open, setOpen] = useState(defaultOpen);
+function Block({ title, children }) {
   return (
-    <section className="section">
-      <button className="section-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span>{title}</span>
-        <Icon name="chevron" size={14} className={open ? '' : 'rot'} />
-      </button>
-      {open && <div className="section-body">{children}</div>}
+    <section className="block">
+      <h2>{title}</h2>
+      {children}
     </section>
   );
 }
 
-function Dropzone() {
+function LoadData() {
   const inputRef = useRef(null);
   const [drag, setDrag] = useState(false);
-  const { importFiles, user, apiStatus, saveUploads, setSaveUploads, openModal } = useStore();
+  const { importFiles, apiStatus, saveUploads, setSaveUploads, activeLayerId, layers, confirm, removeLayer } = useStore();
   const pick = (files) => files.length && importFiles(Array.from(files));
+  const active = layers.find((l) => l.id === activeLayerId);
+  const removeActive = () => {
+    if (!active) return;
+    confirm({
+      title: 'Remove layer?',
+      message: `"${active.name}" will be removed from your view.${active.local ? '' : ' It stays in the database and reappears on reload.'}`,
+      confirmLabel: 'Remove',
+      danger: true,
+      onConfirm: () => removeLayer(active.id),
+    });
+  };
   return (
     <>
       <div
-        className={`dropzone ${drag ? 'drag' : ''}`}
+        className={`upload-zone ${drag ? 'drag' : ''}`}
         role="button"
         tabIndex={0}
         onClick={() => inputRef.current.click()}
@@ -35,16 +43,20 @@ function Dropzone() {
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files); }}
       >
-        <Icon name="upload" size={22} />
-        <div className="t1">Click or drop files here</div>
-        <div className="t2">Shapefile .zip (or loose .shp .dbf .prj)<br />GeoJSON · CSV · Excel (.xlsx)</div>
+        <div className="ic">📂</div>
+        <div className="t1">Click or drop shapefile here</div>
+        <div className="t2">.ZIP (.shp+.dbf+.shx+.prj)<br />or select the loose files together<br />GeoJSON · CSV · Excel (.xlsx) also supported</div>
       </div>
       <input ref={inputRef} type="file" multiple hidden accept=".zip,.shp,.dbf,.shx,.prj,.cpg,.geojson,.json,.csv,.tsv,.xlsx" onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
-      {apiStatus === 'online' && (user ? (
-        <label className="check"><input type="checkbox" checked={saveUploads} onChange={(e) => setSaveUploads(e.target.checked)} /> Save uploads to the database</label>
-      ) : (
-        <p className="hint">Uploads stay in your browser. <button className="link" onClick={() => openModal({ type: 'login' })}>Sign in</button> to save them to the database.</p>
-      ))}
+      <div className="btn-row">
+        <button className="btn accent block" onClick={() => inputRef.current.click()}>＋ Add Layer</button>
+        <button className="btn danger sm" onClick={removeActive} disabled={!active}>Remove</button>
+      </div>
+      {apiStatus === 'online' ? (
+        <label className="check"><input type="checkbox" checked={saveUploads} onChange={(e) => setSaveUploads(e.target.checked)} /> Save uploads to the shared database</label>
+      ) : apiStatus === 'offline' ? (
+        <p className="hint">Database not reachable — layers stay in this browser.</p>
+      ) : null}
     </>
   );
 }
@@ -66,16 +78,14 @@ function LayerRow({ layer, active }) {
   };
   return (
     <div className={`layer-item ${active ? 'active' : ''}`} onClick={() => setActive(layer.id)}>
-      <button className="icon-btn" onClick={(e) => { e.stopPropagation(); toggleVisible(layer.id); }} aria-label={layer.visible ? 'Hide layer' : 'Show layer'}>
-        <Icon name={layer.visible ? 'eye' : 'eyeOff'} size={15} />
-      </button>
+      <input type="checkbox" checked={layer.visible} onChange={() => toggleVisible(layer.id)} onClick={(e) => e.stopPropagation()} aria-label={layer.visible ? `Hide ${layer.name}` : `Show ${layer.name}`} />
       {editing ? (
         <input className="rename" autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={commit} onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setName(layer.name); setEditing(false); } }} />
       ) : (
         <span className="lname" title={`${layer.name} — double-click to rename`} onDoubleClick={() => canEditLayer(layer, user) && setEditing(true)}>{layer.name}</span>
       )}
-      {!layer.loaded ? <span className="spinner" /> : <span className="ltype" title={layer.local ? 'Only in this browser' : 'Stored in the database'}>{layer.geometryType === 'LineString' ? 'Line' : layer.geometryType}{layer.local ? '' : ' ·db'}</span>}
+      {!layer.loaded ? <span className="spinner" /> : <span className="ltype" title={layer.local ? 'Only in this browser' : 'Stored in the database'}>{layer.geometryType === 'LineString' ? 'Line' : layer.geometryType}{layer.local ? '' : ' · db'}</span>}
       <button className="icon-btn" onClick={(e) => { e.stopPropagation(); zoomToLayer(layer.id); }} aria-label="Zoom to layer"><Icon name="target" size={14} /></button>
       <button className="icon-btn danger" onClick={(e) => { e.stopPropagation(); remove(); }} aria-label="Remove layer"><Icon name="x" size={14} /></button>
     </div>
@@ -126,30 +136,50 @@ function StylePanel() {
   );
 }
 
-export default function LeftPanel() {
-  const { layers, activeLayerId, search, setSearch, basemap, setBasemap } = useStore();
-  const open = useStore((s) => s.panels.left);
+function BasemapSwitch() {
+  const { basemap, setBasemap } = useStore();
+  const isPrimary = PRIMARY_BASEMAPS.includes(basemap);
   return (
-    <aside className={`panel left ${open ? 'open' : ''}`} aria-label="Layers and style">
-      <Section title="Load data"><Dropzone /></Section>
-      <Section title={`Layers (${layers.length})`}>
+    <>
+      <div className="basemap-toggle" role="group" aria-label="Basemap">
+        {PRIMARY_BASEMAPS.map((k) => (
+          <button key={k} className={basemap === k ? 'active' : ''} onClick={() => setBasemap(k)}>{BASEMAPS[k].label}</button>
+        ))}
+      </div>
+      <label className="field">More basemaps
+        <select value={isPrimary ? '' : basemap} onChange={(e) => e.target.value && setBasemap(e.target.value)}>
+          <option value="">{isPrimary ? '— choose —' : BASEMAPS[basemap]?.label}</option>
+          {Object.entries(BASEMAPS).filter(([k]) => !PRIMARY_BASEMAPS.includes(k) && k !== basemap).map(([k, b]) => <option key={k} value={k}>{b.label}</option>)}
+        </select>
+      </label>
+    </>
+  );
+}
+
+export default function LeftPanel() {
+  const { layers, activeLayerId, search, setSearch, patchLayer } = useStore();
+  const open = useStore((s) => s.panels.left);
+  const active = layers.find((l) => l.id === activeLayerId);
+  const matches = active ? filterFeatures(active.features, search).length : 0;
+  return (
+    <aside className={`panel left sidebar ${open ? 'open' : ''}`} aria-label="Layers and style">
+      <Block title="Load Data"><LoadData /></Block>
+      <Block title="Layers">
         <div className="layer-list">
-          {layers.length ? layers.map((l) => <LayerRow key={l.id} layer={l} active={l.id === activeLayerId} />) : <p className="hint">No layers loaded yet</p>}
+          {layers.length ? layers.map((l) => <LayerRow key={l.id} layer={l} active={l.id === activeLayerId} />) : <div className="empty-note">No layers loaded yet</div>}
         </div>
-      </Section>
-      <Section title="Search active layer">
+      </Block>
+      <Block title="Search Active Layer">
         <div className="search-box">
-          <Icon name="search" size={14} />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="value, name, id…" aria-label="Search active layer" />
-          {search && <button className="icon-btn" onClick={() => setSearch('')} aria-label="Clear"><Icon name="x" size={13} /></button>}
+          <span title="Matching features">{matches.toLocaleString()}</span>
         </div>
-      </Section>
-      <Section title="Style"><StylePanel /></Section>
-      <Section title="Basemap">
-        <div className="seg grid">
-          {Object.entries(BASEMAPS).map(([k, b]) => <button key={k} className={basemap === k ? 'active' : ''} onClick={() => setBasemap(k)}>{b.label}</button>)}
-        </div>
-      </Section>
+      </Block>
+      <Block title="Style">
+        <StylePanel />
+        <button className="btn accent2 block" disabled={!active} onClick={() => active && patchLayer(active.id, { rev: active.rev + 1 })}>↺ Redraw Map</button>
+      </Block>
+      <Block title="Basemap"><BasemapSwitch /></Block>
     </aside>
   );
 }

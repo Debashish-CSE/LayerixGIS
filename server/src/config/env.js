@@ -10,6 +10,10 @@ const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   // Comma separated list of extra origins allowed by CORS (the Vercel deployment is same-origin,
   // so this is only needed when the API is consumed from a different domain).
+  // Anyone can create layers and upload files without signing in (they become "open" layers that
+  // anyone can add to / edit). Layers created by a signed-in account stay protected. Set
+  // ALLOW_GUEST_WRITES=false to require a sign-in for every write.
+  allowGuestWrites: process.env.ALLOW_GUEST_WRITES !== 'false',
   corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:4173')
     .split(',')
     .map((s) => s.trim())

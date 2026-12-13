@@ -32,6 +32,8 @@ layerSchema.index({ order: 1, createdAt: 1 });
 layerSchema.set('toJSON', {
   transform: (_doc, ret) => {
     ret.id = String(ret._id);
+    // "open" layers were created without an account and can be edited by anyone
+    ret.open = !ret.createdBy;
     delete ret._id;
     delete ret.__v;
     return ret;

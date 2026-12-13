@@ -29,16 +29,18 @@ Open the map, drop in a dataset and LayerixGIS will:
 - **Draw and edit** — points, lines, polygons and rectangles; edit vertices, move or delete features, with snapping
 - **Work with attributes** — sortable, searchable, editable attribute table that flies to the selected feature
 - **Export results** — GeoJSON, CSV, Shapefile (.zip), PNG, and a **professional PDF map layout** with title block, north arrow, scale bar and legend
-- **Save to a database** — sign in to persist layers and edits in MongoDB; guests can still view, measure and load files locally
+- **Save to a database** — anyone can add layers and upload files with **no sign-in**; they are stored in MongoDB. Signing in is optional and only needed to change layers owned by an account
 
 ## Highlights
 
 | | |
 |---|---|
-| **No account needed to explore** | Viewing, measuring and loading files into your own browser never requires a sign-in. Saving to the database and editing stored layers does. |
+| **No account needed** | Viewing, measuring, adding layers, uploading files and drawing never require a sign-in. Guest layers are saved to the database as *open* layers that anyone can add to or edit. Layers created by a signed-in account are *protected*: everyone can see them, only signed-in users can change them, and only an admin can delete layers. Set `ALLOW_GUEST_WRITES=false` to require a sign-in for every write. |
+| **Classic viewer layout** | Title block with live counters, layers / style / basemap sidebar, Map ⇄ Table switch, actions / legend / info sidebar and a status footer. |
+| **Satellite on every visit** | The map always opens on Esri satellite imagery (Streets, Topographic and more are one click away). |
 | **Real shapefile support** | Custom shapefile writer and reader: holes, mixed geometries (split per type), long field names (mapped, with a `field_name_mapping.txt`) and UTF-8 / Bengali text. |
 | **Accurate measurement** | Distance and area are computed geodesically with Turf, not on flat screen pixels. |
-| **10 basemaps** | Dark, Light, Voyager, OpenStreetMap, Esri Streets, Satellite, Hybrid (with labels), Esri Topo, OpenTopoMap and Esri Gray. |
+| **8 basemaps** | Satellite (default), Satellite + labels, Streets (OpenStreetMap), Esri Streets, Topographic (OpenTopoMap), Esri Topo, Dark gray and Light gray. |
 | **Light and dark UI** | One-click theme toggle that follows your OS on first visit and remembers your choice. The map area always stays light for clear cartography. |
 | **Secure API** | JWT authentication with admin / editor roles, zod validation, rate limiting, Helmet and a CORS allow-list. |
 | **Serverless-ready** | Deploys as **one Vercel project**: static React app plus the Express API as a serverless function, with batched uploads and cursor-paginated reads to respect payload limits. |
@@ -85,11 +87,11 @@ Set at least these in `.env`:
 
 ## Quick start
 
-1. Open the app and drag a shapefile `.zip`, GeoJSON, CSV or Excel file onto the map — or sign in and use the bundled **Shaheed Minar Points** layer.
+1. Open the app and drag a shapefile `.zip`, GeoJSON, CSV or Excel file onto the map — or use the bundled **Shaheed Minar Points** layer (loaded by `npm run seed`).
 2. Pick a column under **Style** to colour features, and click legend entries to filter them.
 3. Use the ruler and polygon tools on the map toolbar to measure distance and area.
-4. Press `T` to open the attribute table, search, sort or edit values.
-5. Use **Export & Actions** to download GeoJSON, CSV, Shapefile, PNG or a PDF map layout.
+4. Press `T` (or click **Table**) to switch to the attribute table, search, sort or edit values.
+5. Use **Actions** and **Export** (right panel) to download GeoJSON, CSV, Shapefile, PNG or a PDF map layout.
 
 ### Supported data
 
@@ -148,14 +150,14 @@ layerixgis/
 | `POST /api/auth/login` | – | `{email, password}` → `{token, user}` |
 | `GET /api/auth/me` | ✔ | Current user |
 | `GET /api/layers` | – | List layers (metadata, style, columns) |
-| `POST /api/layers` | ✔ | Create a layer |
+| `POST /api/layers` | guest ✔ | Create a layer (guests create *open* layers) |
 | `GET /api/layers/:id` | – | One layer |
-| `PATCH /api/layers/:id` | ✔ | Rename, restyle, add columns |
+| `PATCH /api/layers/:id` | open layer: guest ✔ · protected: sign-in | Rename, restyle, add columns |
 | `DELETE /api/layers/:id` | admin | Delete a layer and its features |
 | `GET /api/layers/:id/features?limit=&after=` | – | Cursor-paginated GeoJSON features |
-| `POST /api/layers/:id/features` | ✔ | Bulk add `{features: […]}` (≤ 2000, validated) |
-| `PUT /api/features/:id` | ✔ | Update geometry and/or properties |
-| `DELETE /api/features/:id` | ✔ | Delete a feature |
+| `POST /api/layers/:id/features` | open layer: guest ✔ · protected: sign-in | Bulk add `{features: […]}` (≤ 2000, validated) |
+| `PUT /api/features/:id` | open layer: guest ✔ · protected: sign-in | Update geometry and/or properties |
+| `DELETE /api/features/:id` | open layer: guest ✔ · protected: sign-in | Delete a feature |
 
 ## Testing
 
@@ -173,7 +175,7 @@ The server tests cover the API and GeoJSON validation; the client tests cover th
 
 ## Basemap & data attribution
 
-Third-party basemaps (OpenStreetMap, CARTO, Esri, OpenTopoMap) are used under their usage policies. For heavy public traffic, use a dedicated tile provider.
+Third-party basemaps (OpenStreetMap, Esri, OpenTopoMap) are used under their usage policies. For heavy public traffic, use a dedicated tile provider.
 
 ## The team
 

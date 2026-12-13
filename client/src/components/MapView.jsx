@@ -58,7 +58,7 @@ export default function MapView() {
   // basemap
   useEffect(() => {
     if (!map) return;
-    const def = BASEMAPS[basemap] || BASEMAPS.dark;
+    const def = BASEMAPS[basemap] || BASEMAPS.sat;
     const make = ({ url, options }, z) =>
       L.tileLayer(url, { ...options, maxNativeZoom: options.maxZoom, maxZoom: 20, crossOrigin: true, zIndex: z });
     const tiles = [make(def, 1), ...(def.overlay ? [make(def.overlay, 2)] : [])];

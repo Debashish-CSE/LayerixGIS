@@ -12,7 +12,7 @@ const {
   mergeBbox,
   valueType,
 } = require('../utils/geojson');
-const { asyncHandler, validate, validObjectId, requireAuth } = require('../middleware');
+const { asyncHandler, validate, validObjectId, optionalAuth, assertCanWrite } = require('../middleware');
 
 const router = express.Router();
 
@@ -26,13 +26,14 @@ const updateSchema = z
 
 router.put(
   '/:id',
-  requireAuth,
+  optionalAuth,
   validObjectId,
   validate(updateSchema),
   asyncHandler(async (req, res) => {
     const feature = await Feature.findById(req.params.id);
     if (!feature) throw new HttpError(404, 'Feature not found');
     const layer = await Layer.findById(feature.layer);
+    assertCanWrite(req, layer);
 
     if (req.body.geometry !== undefined) {
       try {
@@ -63,9 +64,12 @@ router.put(
 
 router.delete(
   '/:id',
-  requireAuth,
+  optionalAuth,
   validObjectId,
   asyncHandler(async (req, res) => {
+    const found = await Feature.findById(req.params.id);
+    if (!found) throw new HttpError(404, 'Feature not found');
+    assertCanWrite(req, await Layer.findById(found.layer));
     const feature = await Feature.findByIdAndDelete(req.params.id);
     if (!feature) throw new HttpError(404, 'Feature not found');
     await Layer.updateOne({ _id: feature.layer, featureCount: { $gt: 0 } }, { $inc: { featureCount: -1 } });
